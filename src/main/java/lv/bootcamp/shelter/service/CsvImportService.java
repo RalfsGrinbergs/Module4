@@ -2,6 +2,7 @@ package lv.bootcamp.shelter.service;
 
 import lombok.extern.slf4j.Slf4j;
 import lv.bootcamp.shelter.model.Animal;
+import lv.bootcamp.shelter.service.data.CsvFilePath;
 import lv.bootcamp.shelter.service.data.ImportResult;
 
 import java.io.BufferedReader;
@@ -54,10 +55,8 @@ public class CsvImportService {
                             invalidRowNumbers.add(lineNumber);
                             continue;
                         }
-                        Integer age = null;
-                        if (!parts[2].trim().isEmpty()) {
-                            age = Integer.parseInt(parts[2].trim());
-                        }
+                        String ageString = parts[2].trim();
+                        Integer age = ageString.isEmpty() ? null : Integer.parseInt(ageString);
                         boolean vaccinated = Boolean.parseBoolean(parts[3].trim());
                         LocalDate intakeDate;
                         intakeDate = LocalDate.parse(parts[4].trim(), DateTimeFormatter.ofPattern("dd.MM.yyyy"));
@@ -80,21 +79,21 @@ public class CsvImportService {
         }
         return new ImportResult(allAnimals, skippedRows, invalidRowNumbers);
     }
-    public ImportResult importMultipleCsv(Path inputDirection) {
-        int skippedRowsMultiple = 0;
-        List<Integer> invalidRowNumbersMultiple = new ArrayList<>();
-        ArrayList<Animal> multipleDirectoryAnimals = new ArrayList<>();
+
+    public List<CsvFilePath> importMultipleCsv(Path inputDirection) {
+        List<CsvFilePath> results = new ArrayList<>();
+
         try (Stream<Path> paths = Files.walk(inputDirection)) {
             paths.filter(p -> p.toString().endsWith(".csv"))
                     .forEach(path -> {
                         ImportResult result = importAnimals(path);
-                        multipleDirectoryAnimals.addAll(result.allAnimals());
+                        results.add(new CsvFilePath(path, result));
                     });
 
         } catch (IOException e) {
             log.error("Failed to read directory/files: ", e);
             throw new RuntimeException(e);
         }
-        return new ImportResult(multipleDirectoryAnimals, skippedRowsMultiple, invalidRowNumbersMultiple);
+        return results;
     }
 }

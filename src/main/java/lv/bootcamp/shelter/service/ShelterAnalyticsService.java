@@ -1,10 +1,19 @@
 package lv.bootcamp.shelter.service;
 
 import lv.bootcamp.shelter.model.Animal;
+import lv.bootcamp.shelter.service.data.CsvFilePath;
 import lv.bootcamp.shelter.service.data.ImportResult;
 import lv.bootcamp.shelter.service.data.ShelterReportData;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 public class ShelterAnalyticsService {
@@ -45,5 +54,22 @@ public class ShelterAnalyticsService {
                 .collect(Collectors.groupingBy(Animal::getSpecies, TreeMap::new, Collectors.counting()));
 
         return new ShelterReportData(importResult, uniqueSpecies, animalsBySpecies, animalsNeedingVetInput, vaccinatedPerSpecies, oldestAnimalsPerSpecies);
+    }
+
+    public ShelterReportData buildReportData(List<CsvFilePath> csvFiles) {
+        List<Animal> allAnimals = new ArrayList<>();
+        int totalSkippedRows = 0;
+        List<Integer> allInvalidRowNumbers = new ArrayList<>();
+
+        for (CsvFilePath csvFilePath : csvFiles) {
+            ImportResult result = csvFilePath.importResult();
+            allAnimals.addAll(result.allAnimals());
+            totalSkippedRows += result.skippedRows();
+            allInvalidRowNumbers.addAll(result.invalidRowNumber());
+        }
+        ImportResult combinedResult = new ImportResult(
+                allAnimals, totalSkippedRows, allInvalidRowNumbers
+        );
+        return buildReportData(combinedResult);
     }
 }

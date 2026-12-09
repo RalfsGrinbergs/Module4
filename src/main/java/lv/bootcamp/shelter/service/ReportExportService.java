@@ -1,5 +1,10 @@
 package lv.bootcamp.shelter.service;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonPrimitive;
+import com.google.gson.JsonSerializer;
+import lombok.extern.slf4j.Slf4j;
 import lv.bootcamp.shelter.model.Animal;
 import lv.bootcamp.shelter.service.data.ShelterReportData;
 import java.io.BufferedWriter;
@@ -8,8 +13,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
+@Slf4j
 public class ReportExportService {
+    private static final Gson GSON = new GsonBuilder()
+            .registerTypeAdapter(LocalDate.class,
+                    (JsonSerializer<LocalDate>) (date, type, context) ->
+                            new JsonPrimitive(date.toString()))
+            .setPrettyPrinting()
+            .create();
 
     public void writeReport(Path outputPath, ShelterReportData reportData) {
         try (BufferedWriter br = Files.newBufferedWriter(outputPath, StandardCharsets.UTF_8)) {
@@ -21,6 +35,8 @@ public class ReportExportService {
             br.write("Total imported: " + reportData.importResult().allAnimals().size());
             br.newLine();
             br.write("Total skipped: " + reportData.importResult().skippedRows());
+            br.newLine();
+            br.write("Invalid row numbers: " + reportData.importResult().invalidRowNumber());
             br.newLine();
             br.newLine();
             br.write("--- Unique species ---");
@@ -42,10 +58,12 @@ public class ReportExportService {
             br.newLine();
             br.write(needingVetInput(reportData));
         } catch (IOException e) {
+            log.error("Failed to write: ", e);
             throw new RuntimeException(e);
         }
 
     }
+
     private String perSpeciesBreakDown(ShelterReportData reportData) {
         StringBuilder result = new StringBuilder();
         reportData.vaccinatedPerSpecies().forEach((species, count) ->
@@ -71,5 +89,14 @@ public class ReportExportService {
             result.append(String.format("%s (%s)%n", animal.getName(), animal.getSpecies()));
         }
         return result.toString();
+    }
+
+    public void writeJsonReport(Path outputPath, ShelterReportData reportData) {
+        try (BufferedWriter writer = Files.newBufferedWriter(outputPath, StandardCharsets.UTF_8)) {
+            GSON.toJson(reportData, writer);
+        } catch (IOException e) {
+            log.warn("Failed to write: ", e);
+            throw new RuntimeException(e);
+        }
     }
 }

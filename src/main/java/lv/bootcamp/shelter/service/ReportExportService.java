@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 
 @Slf4j
@@ -24,8 +25,9 @@ public class ReportExportService {
             .create();
 
     public void writeReport(Path outputPath, ShelterReportData reportData) {
-        try (BufferedWriter br = Files.newBufferedWriter(outputPath, StandardCharsets.UTF_8)) {
+        try (BufferedWriter br = Files.newBufferedWriter(outputPath, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
             br.write("=== Shelter Intake Report ===");
+            br.newLine();
             br.newLine();
             br.write("Date generated: " + LocalDate.now());
             br.newLine();
@@ -55,6 +57,7 @@ public class ReportExportService {
             br.write("--- Needs Vet input to determine age ---");
             br.newLine();
             br.write(needingVetInput(reportData));
+            br.newLine();
         } catch (IOException e) {
             log.error("Failed to write: ", e);
             throw new RuntimeException(e);

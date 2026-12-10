@@ -12,8 +12,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 @Slf4j
 public class ReportExportService {
@@ -24,8 +25,19 @@ public class ReportExportService {
             .setPrettyPrinting()
             .create();
 
-    public void writeReport(Path outputPath, ShelterReportData reportData) {
-        try (BufferedWriter br = Files.newBufferedWriter(outputPath, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
+    public void writeReport(Path outputDir, Path sourceFile, ShelterReportData reportData) {
+        String baseName = sourceFile.getFileName().toString();
+        String timestamp = LocalDateTime.now().format(
+                DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss")
+        );
+        Path output = outputDir.resolve(timestamp + "-" + baseName + ".txt");
+        try {
+            Files.createDirectories(outputDir);
+        } catch (IOException e) {
+            log.warn("Failed to create a directory: ",e);
+            throw new RuntimeException(e);
+        }
+        try (BufferedWriter br = Files.newBufferedWriter(output, StandardCharsets.UTF_8)){
             br.write("=== Shelter Intake Report ===");
             br.newLine();
             br.newLine();
@@ -92,8 +104,18 @@ public class ReportExportService {
         return result.toString();
     }
 
-    public void writeJsonReport(Path outputPath, ShelterReportData reportData) {
-        try (BufferedWriter writer = Files.newBufferedWriter(outputPath, StandardCharsets.UTF_8)) {
+    public void writeJsonReport(Path outputDir, Path sourceFile, ShelterReportData reportData) {
+        String baseName = sourceFile.getFileName().toString();
+        String timestamp = LocalDateTime.now().format(
+                DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss"));
+        Path output = outputDir.resolve(timestamp + "-JSON" + baseName + ".txt");
+        try {
+            Files.createDirectories(outputDir);
+        } catch (IOException e) {
+            log.warn("failed to create a directory: ", e);
+            throw new RuntimeException(e);
+        }
+        try (BufferedWriter writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8)) {
             GSON.toJson(reportData, writer);
         } catch (IOException e) {
             log.warn("Failed to write: ", e);

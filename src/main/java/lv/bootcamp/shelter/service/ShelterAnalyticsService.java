@@ -55,21 +55,4 @@ public class ShelterAnalyticsService {
 
         return new ShelterReportData(importResult, uniqueSpecies, animalsBySpecies, animalsNeedingVetInput, vaccinatedPerSpecies, oldestAnimalsPerSpecies);
     }
-
-    public ShelterReportData buildReportData(List<CsvFilePath> csvFiles) {
-        List<Animal> allAnimals = new ArrayList<>();
-        int totalSkippedRows = 0;
-        List<Integer> allInvalidRowNumbers = new ArrayList<>();
-
-        for (CsvFilePath csvFilePath : csvFiles) {
-            ImportResult result = csvFilePath.importResult();
-            allAnimals.addAll(result.allAnimals());
-            totalSkippedRows += result.skippedRows();
-            allInvalidRowNumbers.addAll(result.invalidRowNumber());
-        }
-        ImportResult combinedResult = new ImportResult(
-                allAnimals, totalSkippedRows, allInvalidRowNumbers
-        );
-        return buildReportData(combinedResult);
-    }
 }

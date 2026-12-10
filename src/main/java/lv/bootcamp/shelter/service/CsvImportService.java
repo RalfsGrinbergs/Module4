@@ -2,28 +2,98 @@ package lv.bootcamp.shelter.service;
 
 import lombok.extern.slf4j.Slf4j;
 import lv.bootcamp.shelter.model.Animal;
+import lv.bootcamp.shelter.service.data.CsvFilePath;
 import lv.bootcamp.shelter.service.data.ImportResult;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 @Slf4j
 public class CsvImportService {
-
     public ImportResult importAnimals(Path inputPath) {
-        log.info("Starting import from {}", inputPath);
-
         List<Animal> allAnimals = new ArrayList<>();
+        List<Integer> invalidRowNumbers = new ArrayList<>();
+        int skippedRows = 0;
+        int lineNumber = 0;
+        log.info("Starting import from {}", inputPath);
+        boolean exists = Files.exists(inputPath);
+        if (exists) {
+            try (BufferedReader br = Files.newBufferedReader(inputPath, StandardCharsets.UTF_8)) {
+                br.readLine();
+                String line;
+                while ((line = br.readLine()) != null) {
+                    lineNumber++;
+                    try {
+                        String[] parts = line.split(",", -1);
+                        if (parts.length < 5) {
+                            log.warn("Skipped malformed row {}", line);
+                            invalidRowNumbers.add(lineNumber);
+                            continue;
+                        }
 
-        // TODO Step 1:
-        // 1) Read intake.csv with UTF-8.
-        // 2) Skip header row.
-        // 3) Skip malformed rows and log warnings.
-        // 4) Allow blank age as unknown (null), but reject non-numeric age values.
-        // 5) Parse intakeDate using DateTimeFormatter.
-        // 6) Map each row to Animal object.
+                        String name = parts[0].trim();
+                        if (name.isBlank()) {
+                            log.warn("Name is blank, skipped for: {}", line);
+                            skippedRows++;
+                            invalidRowNumbers.add(lineNumber);
+                            continue;
+                        }
 
-        return new ImportResult(allAnimals, 0);
+                        String species = parts[1].trim();
+                        if (species.isBlank()) {
+                            log.warn("Species is blank, skipped for: {}", line);
+                            skippedRows++;
+                            invalidRowNumbers.add(lineNumber);
+                            continue;
+                        }
+                        String ageString = parts[2].trim();
+                        Integer age = ageString.isEmpty() ? null : Integer.parseInt(ageString);
+                        boolean vaccinated = Boolean.parseBoolean(parts[3].trim());
+                        LocalDate intakeDate;
+                        intakeDate = LocalDate.parse(parts[4].trim(), DateTimeFormatter.ofPattern("dd.MM.yyyy"));
+                        Animal animal = new Animal(name, species, age, vaccinated, intakeDate);
+                        allAnimals.add(animal);
+                        log.info("Animal {}, is added", name);
+                    } catch (NumberFormatException e) {
+                        log.warn("age is not number, skipped for: {}", line);
+                        invalidRowNumbers.add(lineNumber);
+                        skippedRows++;
+                    } catch (DateTimeParseException e) {
+                        log.warn("Incorrect date format for: {}", line);
+                        invalidRowNumbers.add(lineNumber);
+                        skippedRows++;
+                    }
+                }
+            } catch (IOException e) {
+                throw new RuntimeException("Failed to read from file: " + inputPath, e);
+            }
+        }
+        return new ImportResult(allAnimals, skippedRows, invalidRowNumbers);
+    }
+
+    public List<CsvFilePath> importMultipleCsv(Path inputDirection) {
+        List<CsvFilePath> results = new ArrayList<>();
+
+        try (Stream<Path> paths = Files.walk(inputDirection)) {
+            paths.filter(p -> p.toString().endsWith(".csv"))
+                    .forEach(path -> {
+                        ImportResult result = importAnimals(path);
+                        results.add(new CsvFilePath(path, result));
+                    });
+
+        } catch (IOException e) {
+            log.error("Failed to read directory/files: ", e);
+            throw new RuntimeException(e);
+        }
+        return results;
     }
 }

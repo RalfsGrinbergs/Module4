@@ -1,33 +1,58 @@
 package lv.bootcamp.shelter.service;
 
 import lv.bootcamp.shelter.model.Animal;
+import lv.bootcamp.shelter.service.data.CsvFilePath;
 import lv.bootcamp.shelter.service.data.ImportResult;
 import lv.bootcamp.shelter.service.data.ShelterReportData;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 public class ShelterAnalyticsService {
 
     public ShelterReportData buildReportData(ImportResult importResult) {
         List<Animal> allAnimals = importResult.allAnimals();
-
-        Set<String> uniqueSpecies = new TreeSet<>();
+        Set<String> uniqueSpecies;
         Map<String, List<Animal>> animalsBySpecies = new HashMap<>();
-        List<String> animalsNeedingVetInput = new ArrayList<>();
+        List<Animal> animalsNeedingVetInput = new ArrayList<>();
+        Map<String, Long> vaccinatedPerSpecies = new TreeMap<>();
+        Map<String, Animal> oldestAnimalsPerSpecies = new HashMap<>();
+        uniqueSpecies = allAnimals.stream()
+                .distinct()
+                .map(Animal::getSpecies)
+                .collect(Collectors.toCollection(TreeSet::new));
 
-        // TODO Step 2:
-        // Fill all collections:
-        // - allAnimals (already available from import)
-        // - uniqueSpecies
-        // - animalsBySpecies
-        // - animalsNeedingVetInput with format name(species)
+        animalsBySpecies = allAnimals.stream()
+                .collect(Collectors.groupingBy(
+                        Animal::getSpecies
+                ));
 
-        // TODO Step 3:
-        // Add necessary fields to ShelterReportData
-        // Use stream pipelines for:
-        // - vaccinated vs unvaccinated counts per species
-        // - oldest animal per species (excluding unknown ages)
+        animalsNeedingVetInput = allAnimals.stream()
+                .filter(animal -> animal.getOptionalAge().isEmpty())
+                .toList();
 
-        return new ShelterReportData(importResult);
+        oldestAnimalsPerSpecies = allAnimals.stream()
+                .filter(animal -> animal.getOptionalAge().isPresent())
+                .collect(Collectors.groupingBy(
+                        Animal::getSpecies,
+                        TreeMap::new,
+                        Collectors.collectingAndThen(
+                                Collectors.maxBy(Comparator.comparing(animal -> animal.getOptionalAge().orElseThrow())
+                                ), Optional::orElseThrow
+                        )));
+
+        vaccinatedPerSpecies = allAnimals.stream()
+                .filter(Animal::isVaccinated)
+                .collect(Collectors.groupingBy(Animal::getSpecies, TreeMap::new, Collectors.counting()));
+
+        return new ShelterReportData(importResult, uniqueSpecies, animalsBySpecies, animalsNeedingVetInput, vaccinatedPerSpecies, oldestAnimalsPerSpecies);
     }
 }
